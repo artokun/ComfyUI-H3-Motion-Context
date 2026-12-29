@@ -45,6 +45,19 @@ layout. Each entry below says which of the two it works with.
   (`pip install anthropic`), which is only imported when Claude is asked
   this way, so nothing changes for anyone who doesn't use it.
 
+- **Upload a clip to the scene bar.** A video of your own becomes the clip
+  being made, and the next clip continues from it. Press + in the scene bar,
+  then Upload a clip..., or drop a video on the scene bar. It is sized to the
+  clip: scaled to fill, cropped from the middle, and brought to 24 fps,
+  dropping frames from a faster video or drawing in-between frames for a
+  slower one with the frame interpolation model. If it is longer
+  than the clip length, an editor lets you pick which seconds to use; if it
+  is shorter, the clip is made shorter to fit. Describe writes what happens
+  in it from three of its frames, and that becomes the clip's prompt, which
+  Story and the enhancer read. It is encoded with the video and audio VAEs
+  into the chain's latent, with the description's conditioning captured
+  beside it, so the hold and Upscale refine work as with any clip. New: `nexus_import.py`, `tests/_nexus_import_test.py`.
+
 ## 1.2.0 - 2026-12-28
 
 Works with the same ComfyUI versions as 1.0.0.
