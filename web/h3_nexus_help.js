@@ -136,6 +136,7 @@ export const HELP = [
       "Thinking lets the LLM think before Enhance and every Story step. It's slower and uses more memory, so start with it off.",
       "The LLM unloads by itself before every render, so it never takes memory the video model needs.",
       "My own server works with any server that speaks the OpenAI chat API. Nexus unloads Basalt before a render, and no other.",
+      "Ollama has its own choice: type where it is, in any form, and press Connect. It says which Ollama answered and lists its models to pick from.",
       "If your server asks for an API key, type it under its address. It stays on this computer and is only sent to that address.",
       "Online service uses OpenRouter, ChatGPT, Gemini, Claude or another one. It needs an API key and a model name; Find models lists them. Your prompts and reference pictures are sent to that service, and it may charge you.",
       "Answers cut off on your own server? Raise Longest answer under its address.",

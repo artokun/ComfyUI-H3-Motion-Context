@@ -48,6 +48,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from . import nexus_ollama as ollama
 from . import nexus_online as online
 from .safe_paths import is_network, tidy
 
@@ -817,7 +818,8 @@ def basalt(cfg):
     """What Basalt says of itself (its /health), when the user's own server
     is one and Nexus may unload it, or None. Asks nothing of any other
     setup."""
-    if not (cfg["own_server"] and cfg.get("url") and cfg.get("own_unload", True)):
+    if not (cfg["own_server"] and cfg.get("url") and cfg.get("own_unload", True)) \
+            or cfg.get("ollama"):
         return None
     try:
         status, body = _get(_own_url(cfg).rstrip("/") + "/health", timeout=1.5,
@@ -1165,6 +1167,9 @@ def config(setup):
         ctx = CTX_DEFAULT
     return {
         "own_server": own,
+        # the user's own server, picked as Ollama: its address is read the
+        # way Ollama's is, and its models can be listed
+        "ollama": own and not away and p.get("ollama") is True,
         "service": sid if away else OWN if own else "",
         "url": url,
         "url_problem": problem,
@@ -1226,6 +1231,21 @@ def service_models(cfg):
     return online.models(cfg["service"], _service_url(dict(cfg, model="any")), cfg["api_key"])
 
 
+def _ollama_url(cfg):
+    """The address of the Ollama picked under Enhancer, or RuntimeError."""
+    try:
+        return ollama.address(cfg["url"])
+    except ValueError as e:
+        raise RuntimeError(str(e)) from None
+
+
+def ollama_look(cfg):
+    """What Connect shows for the Ollama picked under Enhancer: its
+    address as it is asked, its version and its models."""
+    url = _ollama_url(cfg)
+    return dict(ollama.look(url, cfg["api_key"]), service="ollama", url=url)
+
+
 def server_url(cfg, for_caption=False, on_wait=None):
     """A URL to send requests to, starting llama-server when Nexus runs it.
 
@@ -1235,6 +1255,11 @@ def server_url(cfg, for_caption=False, on_wait=None):
     not reload anything."""
     if _is_online(cfg.get("service")):
         return _service_url(cfg)
+    if cfg.get("ollama"):
+        url = _ollama_url(cfg)
+        if not cfg["model"]:
+            raise RuntimeError("Press Connect under Enhancer, Ollama, and pick a model.")
+        return url
     if cfg["own_server"]:
         if not cfg["url"]:
             raise RuntimeError("Type your server's address under Enhancer, "
