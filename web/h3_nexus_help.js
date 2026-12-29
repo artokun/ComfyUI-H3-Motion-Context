@@ -136,7 +136,7 @@ export const HELP = [
       "Thinking lets the LLM think before Enhance and every Story step. It's slower and uses more memory, so start with it off.",
       "The LLM unloads by itself before every render, so it never takes memory the video model needs.",
       "My own server: pick which server you run, Basalt (fast), Ollama (slow) or Other, type where it is and press Connect. It says what answered and lists its models to pick from.",
-      "Basalt runs on NVIDIA Blackwell cards only (RTX 50, RTX PRO, DGX Spark) and writes about twice as fast as Ollama. Nexus unloads it before a render, and no other server.",
+      "Basalt runs on NVIDIA Blackwell cards (RTX 50, RTX PRO, DGX Spark), and its Basalt-Ada and Basalt-Ampere forks on the RTX 40 and RTX 30 series. It writes about twice as fast as Ollama, more on cards with little memory. Nexus unloads it before a render, and no other server.",
       "If your server asks for an API key, type it under its address. It stays on this computer and is only sent to that address.",
       "Online service uses OpenRouter, ChatGPT, Gemini, Claude or another one. It needs an API key and a model name; Find models lists them. Your prompts and reference pictures are sent to that service, and it may charge you.",
       "Answers cut off on your own server? Raise Longest answer under its address.",
