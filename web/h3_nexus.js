@@ -21,7 +21,7 @@ import { api } from "../../scripts/api.js";
 import { openFileMenu } from "./h3_file_menu.js";
 import { VIEWER_CSS, createLive, createLowViewer, createUpViewer, overlayHost } from "./h3_nexus_viewer.js";
 import { HELP } from "./h3_nexus_help.js";
-import { DEFAULTS as STORY, LOOKS, THEME_VARS, LLM_SOURCES, LLM_TIPS, OLLAMA_NOTE, OWN_NOTE, SENT_NOTE, SERVICES, createStoryPanel, dragTaller, findModels, flagProblem, mixNote, ollamaGone, ollamaOptions, onLlm, onLook, pickNote, post as storyPost, serviceKey, serviceOf, shareLlm, shareLook, sourceOf, sourcePatch, themeVars } from "./h3_story_panel.js";
+import { DEFAULTS as STORY, LOOKS, THEME_VARS, LLM_SOURCES, LLM_TIPS, LOCAL_KINDS, SENT_NOTE, SERVICES, createStoryPanel, dragTaller, findModels, flagProblem, kindOf, localGone, localOptions, mixNote, onLlm, onLook, pickNote, post as storyPost, serviceKey, serviceOf, shareLlm, shareLook, sourceOf, sourcePatch, themeVars } from "./h3_story_panel.js";
 
 const NODE_ID = "MiniMaxH3MotionContextNexus";
 const WIDGET = "nexus_ui";
@@ -610,7 +610,7 @@ async function loadRoom() {
 // workflow from someone else cannot choose a program for Nexus to run.
 const LLM_DEFAULTS = { own_server: false, url: "", own_model: "", exe: "", model: "", caption_model: "", mmproj: "",
                        ctx: 8192, gpu_layers: "auto", free_comfy: true, own_unload: true, thinking: false, flags: "",
-                       max_tokens: null, api_key_set: false, ollama: false,
+                       max_tokens: null, api_key_set: false, own_kind: "other",
                        online: false, service: "openrouter", service_url: "", online_max_tokens: null };
 // Claude is a server of your own at this address, asked through Anthropic's
 // package (nexus_claude.py). An empty model name means CLAUDE_MODEL there.
@@ -3317,8 +3317,8 @@ app.registerExtension({
           sum: () => st.refine !== false ? `${st.start_noise}% · ${st.upscale_steps} steps` : "off", body: refineBody },
         { key: "video", side: "right", label: "Video", keys: "video codec h.264 h.265 hevc prores crf low-res quality encode speed keep frames",
           sum: () => `${st.codec}${st.codec !== "ProRes" ? ` · CRF ${st.crf}` : ""}`, body: videoBody },
-        { key: "enhancer", label: "Enhancer", keys: "enhancer llm llama llama.cpp server gguf mmproj vision describe caption system prompt context gpu layers ollama cloud services claude codex grok",
-          sum: () => LC().online ? (LC().service === "other" ? "online service" : SERVICES[LC().service]?.name || "online service") : LC().own_server ? (cloudOf(LC().url) ? (cloudByKey(LC().url) ? cloudOf(LC().url).name : cloudOf(LC().url).program) : LC().ollama ? "Ollama" : "your server") : LC().model ? leaf(LC().model) : "not set up", body: () => hooks.enhBody() },
+        { key: "enhancer", label: "Enhancer", keys: "enhancer llm llama llama.cpp server gguf mmproj vision describe caption system prompt context gpu layers ollama basalt cloud services claude codex grok",
+          sum: () => LC().online ? (LC().service === "other" ? "online service" : SERVICES[LC().service]?.name || "online service") : LC().own_server ? (cloudOf(LC().url) ? (cloudByKey(LC().url) ? cloudOf(LC().url).name : cloudOf(LC().url).program) : ({ basalt: "Basalt", ollama: "Ollama" }[kindOf(LC())] || "your server")) : LC().model ? leaf(LC().model) : "not set up", body: () => hooks.enhBody() },
         { key: "look", label: "Appearance", keys: "appearance look theme color colour obsidian console mint chocolate cyber text size font",
           sum: () => `${(LOOKS.find((l) => l.id === PREFS.look) || LOOKS[0]).label} · ${fontNow()} px`, body: lookBody },
         { key: "help", label: "Help", keys: "help guide how " + HELP.map((t) => `${t.title} ${t.keys} ${t.points.join(" ")}`).join(" "),
@@ -4279,7 +4279,7 @@ app.registerExtension({
       const sysName = (k) => { const n = (st.sys_prompts || {})[k]; return n && libFor(k).includes(n) ? n : BUILT_IN; };
       const svcOf = (C = LC()) => serviceOf(C);
       const llmReady = () => LC().online ? !!LC()["model_" + svcOf()] && (svcOf() === "other" ? !!LC().service_url : !!LC().api_key_set)
-        : LC().own_server ? !!String(LC().url || "").trim() && (!!cloudOf(LC().url) || !LC().ollama || !!LC().own_model) : !!LC().model;
+        : LC().own_server ? !!String(LC().url || "").trim() && (!!cloudOf(LC().url) || kindOf(LC()) !== "ollama" || !!LC().own_model) : !!LC().model;
       // a cloud service whose program can't be handed pictures
       const blind = () => { const s = !LC().online && LC().own_server && cloudOf(LC().url); return s && !s.pictures && !cloudByKey(LC().url) ? s : null; };
       const canVision = () => llmReady() && !blind() && (LC().online || LC().own_server || !!LC().mmproj);
@@ -4611,29 +4611,36 @@ app.registerExtension({
               <input class="nx-in num" type="number" data-ln="online_max_tokens" value="${esc(C.online_max_tokens ?? "")}" min="256" max="131072" step="256" placeholder="Auto"/></div>
             <span class="nx-note">${SENT_NOTE}</span>`;
       };
-      const ollamaBody = (C) => {
+      const ownBody = (C) => {
         const found = svcModels.key === svcKey() ? svcModels : { list: [], msg: "" };
-        const gone = ollamaGone(found.list, C.own_model);
+        const kind = kindOf(C), K = LOCAL_KINDS[kind], gone = kind === "other" ? "" : localGone(found.list, C.own_model);
         return `
-            <div class="nx-field" title="${LLM_TIPS.ollama_url}"><span class="nx-lbl">Ollama address</span>
-              <div class="nx-row"><input class="nx-in" data-lf="url" value="${esc(C.url || "")}" placeholder="127.0.0.1:11434" spellcheck="false"/>
+            <div class="nx-field" title="${LLM_TIPS.kind}"><span class="nx-lbl">Server</span>
+              <select class="nx-sel" data-lf="own_kind">${Object.entries(LOCAL_KINDS).map(([v, k]) => `<option value="${v}"${v === kind ? " selected" : ""}>${esc(k.name)}</option>`).join("")}</select></div>
+            <span class="nx-note">${K.note}</span>
+            <div class="nx-field" title="${LLM_TIPS.url}"><span class="nx-lbl">Server address</span>
+              <div class="nx-row"><input class="nx-in" data-lf="url" value="${esc(C.url || "")}" placeholder="${K.where}" spellcheck="false"/>
               <button class="nx-btn sm" data-svcmodels${svcModels.busy ? " disabled" : ""}>${svcModels.busy ? "Connecting…" : "Connect"}</button></div></div>
-            <div class="nx-field" title="${LLM_TIPS.ollama_key}"><span class="nx-lbl">Token</span>
-              <div class="nx-row"><input class="nx-in" type="password" data-lkey autocomplete="new-password" spellcheck="false" placeholder="${C.api_key_set ? "Saved. Type a new one to replace it" : "Only if your Ollama asks for one"}"/>
+            <div class="nx-field" title="${LLM_TIPS.key}"><span class="nx-lbl">${K.key}</span>
+              <div class="nx-row"><input class="nx-in" type="password" data-lkey autocomplete="new-password" spellcheck="false" placeholder="${C.api_key_set ? "Saved. Type a new one to replace it" : "Only if your server asks for one"}"/>
               ${C.api_key_set ? `<button class="nx-btn sm" data-lkeydel>Remove</button>` : ""}</div></div>
-            <div class="nx-field" title="${LLM_TIPS.ollama_model}"><span class="nx-lbl">Model</span>
-              <select class="nx-sel" data-lf="own_model">${ollamaOptions(found.list, C.own_model || "")}</select></div>
+            ${kind === "other" ? `<div class="nx-field" title="${LLM_TIPS.own_model_other}"><span class="nx-lbl">Model name</span>
+              <input class="nx-in" data-lf="own_model" list="nx-own-models" value="${esc(C.own_model || "")}" placeholder="Only if your server has several" spellcheck="false"/>
+              <datalist id="nx-own-models">${found.list.map((m) => `<option value="${esc(m.id)}"></option>`).join("")}</datalist></div>`
+            : `<div class="nx-field" title="${LLM_TIPS.own_model}"><span class="nx-lbl">Model</span>
+              <select class="nx-sel" data-lf="own_model">${localOptions(found.list, C.own_model || "")}</select></div>`}
             ${found.msg ? `<span class="nx-note" data-svcmsg>${esc(found.msg)}</span>` : ""}
             ${gone ? `<span class="nx-note" data-svcgone><b>${esc(gone)}</b></span>` : ""}
             <div class="nx-field" title="${LLM_TIPS.longest}"><span class="nx-lbl">Longest answer (tokens)</span>
               <input class="nx-in num" type="number" data-ln="max_tokens" value="${esc(C.max_tokens ?? "")}" min="256" max="131072" step="256" placeholder="Auto"/></div>
-            <span class="nx-note">${OLLAMA_NOTE}</span>`;
+            ${kind === "basalt" ? sw('data-lpt="own_unload"', C.own_unload !== false, "Unload Basalt before renders", C.own_unload !== false
+              ? "Basalt drops its model before a render and loads it again when it's next needed"
+              : "Off: it stays loaded, for Basalt on another card or computer") : ""}`;
       };
       const enhBody = () => {
         const L = LLM || {};
         const C = LC();
         const away = !!C.online, own = !away && !!C.own_server, svc = own ? cloudOf(C.url) : null, keyed = !!svc && cloudByKey(C.url);
-        const ollama = own && !svc && !!C.ollama;
         const run = L.running;
         const models = L.models || [], projs = L.mmproj || [];
         return `
@@ -4659,20 +4666,7 @@ app.registerExtension({
             <div class="nx-field" title="The most tokens Claude may write in one answer, its thinking included. Empty or below 16000: 16000. Raise it if answers get cut off."><span class="nx-lbl">Longest answer (tokens)</span>
               <input class="nx-in num" type="number" data-ln="max_tokens" value="${esc(C.max_tokens ?? "")}" min="256" max="131072" step="256" placeholder="Auto"/></div>
             <span class="nx-note">Claude runs at Anthropic and is billed to your Anthropic account. It takes no memory here, so nothing is unloaded for it or before renders, and it can describe pictures. It needs Anthropic's package in ComfyUI's Python: pip install anthropic. Temperature, the other sampling settings and the seed are not used.</span>`
-          : away ? "" : ollama ? ollamaBody(C) : own ? `
-            <div class="nx-field" title="${LLM_TIPS.url}"><span class="nx-lbl">Server address</span>
-              <input class="nx-in" data-lf="url" value="${esc(C.url || "")}" placeholder="http://127.0.0.1:8080" spellcheck="false"/></div>
-            <div class="nx-field" title="${LLM_TIPS.key}"><span class="nx-lbl">API key</span>
-              <div class="nx-row"><input class="nx-in" type="password" data-lkey autocomplete="new-password" spellcheck="false" placeholder="${C.api_key_set ? "Saved. Type a new one to replace it" : "Only if your server asks for one"}"/>
-              ${C.api_key_set ? `<button class="nx-btn sm" data-lkeydel>Remove</button>` : ""}</div></div>
-            <div class="nx-field" title="${LLM_TIPS.own_model}"><span class="nx-lbl">Model name</span>
-              <input class="nx-in" data-lf="own_model" value="${esc(C.own_model || "")}" placeholder="Only if your server has several" spellcheck="false"/></div>
-            <div class="nx-field" title="${LLM_TIPS.longest}"><span class="nx-lbl">Longest answer (tokens)</span>
-              <input class="nx-in num" type="number" data-ln="max_tokens" value="${esc(C.max_tokens ?? "")}" min="256" max="131072" step="256" placeholder="Auto"/></div>
-            ${sw('data-lpt="own_unload"', C.own_unload !== false, "Unload Basalt before renders", C.own_unload !== false
-              ? "Basalt drops its model before a render and loads it again when it's next needed"
-              : "Off: it stays loaded, for Basalt on another card or computer")}
-            <span class="nx-note">${OWN_NOTE}</span>`
+          : away ? "" : own ? ownBody(C)
           : `
             ${L.exe ? "" : exeField(L)}
             <div class="nx-field"><span class="nx-lbl">Enhancer model</span>
@@ -4715,8 +4709,8 @@ app.registerExtension({
           // picking Cloud services sets the first one's, and going back to
           // a server of your own clears it. A model name belongs to one of them.
           const v = b.dataset.llmown, was = !!(LC().own_server && cloudOf(LC().url));
-          if (v === "cloud") setPrefs({ llm: { online: false, own_server: true, ollama: false, ...(was ? {} : { url: CLOUD[0].url, own_model: "" }) } });
-          else setPrefs({ llm: { ...sourcePatch(v), ...((v === "1" || v === "ollama") && was ? { url: "", own_model: "" } : {}) } });
+          if (v === "cloud") setPrefs({ llm: { online: false, own_server: true, ...(was ? {} : { url: CLOUD[0].url, own_model: "" }) } });
+          else setPrefs({ llm: { ...sourcePatch(v), ...(v === "1" && was ? { url: "", own_model: "" } : {}) } });
           renderRail(); renderEnh(); renderRefs();
         });
         // the services are addresses, and so are the ways to ask one
@@ -4746,8 +4740,9 @@ app.registerExtension({
               try { await flushPrefs(); loadLLM(); }
               catch (err) { errorText = err.message; renderStrip(); }
             }
-            // a new Ollama address is looked at right away
-            if (k === "url" && el.value.trim() && sourceOf(LC()) === "ollama") scope.querySelector("[data-svcmodels]")?.click();
+            // a new address, or another kind of server, is looked at right away
+            if ((k === "url" || k === "own_kind") && sourceOf(LC()) === "1" && String(LC().url || "").trim())
+              scope.querySelector("[data-svcmodels]")?.click();
           };
         });
         scope.querySelector("[data-svcmodels]")?.addEventListener("click", async (e) => {
@@ -4758,7 +4753,7 @@ app.registerExtension({
           try {
             await flushPrefs();      // it asks the service that is saved
             svcModels = await findModels(key);
-            // Ollama's address is kept the way it is asked, and shown that way
+            // a Basalt's or Ollama's address is kept the way it is asked, and shown that way
             if (svcModels.url && key === svcKey()) { setLLM("url", svcModels.url); svcModels.key = svcKey(); }
           } catch (err) { svcModels = { key, list: [], msg: err.message, busy: false }; }
           if (!removed) renderRail();
